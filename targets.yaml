@@ -1,0 +1,58 @@
+# AI-Fuzzer 타겟 설정
+# 각 타겟별 빌드/퍼징/분석 파라미터 정의
+
+targets:
+  libtiff:
+    repo: "https://gitlab.com/libtiff/libtiff.git"
+    build_cmd: |
+      cd {build_dir}
+      cmake .. -DCMAKE_C_COMPILER=afl-clang-fast \
+               -DCMAKE_C_FLAGS="-fsanitize=address,undefined -g" \
+               -DCMAKE_BUILD_TYPE=Debug
+      make -j$(nproc)
+    fuzz_binary: "{build_dir}/tools/tiffinfo"
+    fuzz_args: "@@"  # @@ = AFL input file placeholder
+    seed_dir: "corpus/libtiff/"
+    timeout: 3600  # 1시간 퍼징
+    dictionary: null
+
+  libxml2:
+    repo: "https://github.com/GNOME/libxml2.git"
+    build_cmd: |
+      cd {build_dir}
+      ./autogen.sh
+      CC=afl-clang-fast CFLAGS="-fsanitize=address,undefined -g" \
+        ./configure --disable-shared
+      make -j$(nproc)
+    fuzz_binary: "{build_dir}/xmllint"
+    fuzz_args: "@@"
+    seed_dir: "corpus/libxml2/"
+    timeout: 3600
+    dictionary: "configs/xml.dict"
+
+  binutils:
+    repo: "https://sourceware.org/git/binutils-gdb.git"
+    build_cmd: |
+      cd {build_dir}
+      CC=afl-clang-fast CFLAGS="-fsanitize=address,undefined -g" \
+        ../configure --disable-gdb --disable-werror
+      make -j$(nproc)
+    fuzz_binary: "{build_dir}/binutils/readelf"
+    fuzz_args: "-a @@"
+    seed_dir: "corpus/binutils/"
+    timeout: 7200
+    dictionary: null
+
+# AI 분석 설정
+analysis:
+  model: "claude-opus-4-6"
+  max_tokens: 8192
+  temperature: 0.0  # 분석은 deterministic하게
+  max_concurrent: 3  # 동시 API 호출 수
+  cost_limit_usd: 10.0  # 일일 비용 제한
+
+# 리포트 설정
+reporting:
+  format: ["json", "markdown"]
+  output_dir: "reports/"
+  severity_threshold: "medium"  # low/medium/high/critical
